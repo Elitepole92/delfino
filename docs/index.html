@@ -106,10 +106,10 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
     <div class="row"><button class="pill" id="askn-yes">Ja, gerne</button><button class="pill" id="askn-no">Später</button></div>
   </div>
 </div>
-<p class="hint" id="hint">Tipp: In Safari über Teilen → „Zum Home-Bildschirm“ wird Delfino zur App.</p>
+<p class="hint" id="hint">Tipp: In Safari über Teilen → „Zum Home-Bildschirm“ wird Delfino zur App. Das Spiel zählt anonym mit (ohne Namen, ohne Cookies).</p>
 <script>
 const FW_VERSION = 0;
-const FW_NAME = '3.3.0';
+const FW_NAME = '3.4.0';
 // ===== TAMA CORE (Logik + Zeichnen, 135x240 hochkant) – identisch mit dem Sketch =====
 const rgb = (r, g, b) => ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3);
 const C = {
@@ -1123,6 +1123,8 @@ SET_ROWS = [0, 1, 2, 3, 7, 8]; MANUAL_PHONE = true;   // Handy: neues Spiel, Zei
     if (raw) { const o = JSON.parse(raw); if (o && typeof o.hunger === 'number') { S = Object.assign(S, o, { msgIcon: -1, msgUntil: 0, anim: 0, snd: 0, coolUntil: 0, ui: 0, req: 0, first: 0, man: 0, trawl: 0 }); hadSave = true; } }
   } catch (e) {}
   if (!hadSave) { S.ui = 2; S.first = 1; S.man = 1; }   // erster Start: erst ein Tier waehlen
+  const snap = () => ({ dead: S.dead, age: S.age, sp: S.species, trawl: S.trawl, ui: S.ui });
+  let stPrev = snap();   // Statistik: vorheriger Zustand (vor dem Nachholen)
   // Zeit, in der die Seite zu war, nachholen (das Tier hat geschlafen, 10x langsamer)
   const resume = () => {
     if (!S.now) S.now = clockNow();
@@ -1221,6 +1223,7 @@ SET_ROWS = [0, 1, 2, 3, 7, 8]; MANUAL_PHONE = true;   // Handy: neues Spiel, Zei
     try {
       const r = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
       notifOn = r === 'granted'; try { localStorage.setItem('delfino-notif', notifOn ? '1' : '0'); } catch (e) {}
+      if (typeof logEv === 'function') logEv('push', { x: notifOn ? 1 : 0 });
       $('notif').textContent = notifOn ? 'Mitteilungen an' : 'Mitteilungen nicht erlaubt'; $('notif').classList.toggle('on', notifOn);
     } catch (e) { $('notif').textContent = 'Mitteilungen gehen hier nicht'; }
   };
@@ -1268,13 +1271,87 @@ SET_ROWS = [0, 1, 2, 3, 7, 8]; MANUAL_PHONE = true;   // Handy: neues Spiel, Zei
   const clearPlans = () => navigator.serviceWorker.ready.then((reg) => reg.getNotifications({ includeTriggered: true })).then((l) => l.forEach((n) => { if (n.tag && n.tag.startsWith('plan-')) n.close(); })).catch(() => {});
   document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); planNotes(); } else clearPlans(); });
 
-  let last = performance.now(), acc = 0, lastSave = 0, lastTrawl = 0, lastNote = 0;
+  /* =========================================================================
+     STATISTIK – wie bei Backstage Brawl: anonyme Ereignisse in Firestore (gleiches Projekt).
+     Monats-Dokumente „delfisJJMMnn“ (Teile nn = 00, 01, …; Regel: genau 12 Zeichen a–z/0–9, max. 50.000 Zeichen).
+     Auswertung: statistik.html (nicht verlinkt). Gesendet wird nur von github.io aus.
+     ========================================================================= */
+  const FS_BASE = 'https://firestore.googleapis.com/v1/projects/posmaster-1fb94/databases/(default)/documents/sync/';
+  const FS_KEY = 'key=AIzaSyDmYVHhpwJ13MAD28G8BEcIX_M0HEXFme0';
+  const STATS_ON = location.hostname.endsWith('github.io') && !/[?&]nostats/.test(location.search);
+  async function fsLoad(id) {
+    const r = await fetch(FS_BASE + id + '?' + FS_KEY, { cache: 'no-store' });
+    if (r.status === 404) return { data: {}, ut: null };
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json(); let data = {};
+    try { data = JSON.parse(d.fields.data.stringValue); } catch (e) { /* leer */ }
+    return { data, ut: d.updateTime };
+  }
+  async function fsWrite(id, data, ut) {   // ut: nur schreiben, wenn seitdem niemand geschrieben hat; null = Dokument darf noch nicht existieren
+    const pre = ut ? '&currentDocument.updateTime=' + encodeURIComponent(ut) : '&currentDocument.exists=false';
+    const r = await fetch(FS_BASE + id + '?' + FS_KEY + pre, { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: { data: { stringValue: JSON.stringify(data) } } }) });
+    return r.ok;
+  }
+  const PART_MAX = 45000, partId = (prefix, p) => prefix + String(p).padStart(2, '0');
+  const monthKey = (ms) => { const d = new Date(ms); return String(d.getFullYear()).slice(2) + String(d.getMonth() + 1).padStart(2, '0'); };
+  async function appendParts(prefix, key, items) {
+    for (let p = 0; p < 100; p++) {
+      const id = partId(prefix, p); let full = false;
+      for (let tries = 0; tries < 4; tries++) {
+        const { data, ut } = await fsLoad(id);
+        if (data.full) { full = true; break; }
+        const next = { [key]: (Array.isArray(data[key]) ? data[key] : []).concat(items) };
+        if (JSON.stringify(next).length > PART_MAX) { await fsWrite(id, Object.assign({}, data, { full: true }), ut); full = true; break; }
+        if (await fsWrite(id, next, ut)) return true;
+      }
+      if (!full) return false;
+    }
+    return false;
+  }
+  const DEVID = (() => { try { let d = localStorage.getItem('delf-id'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem('delf-id', d); } return d; } catch (e) { return 'x'; } })();
+  const DEV = (isIos ? 'iOS' : /android/i.test(navigator.userAgent) ? 'Android' : 'Desktop') + (standalone ? ' App' : '');
+  let statQ = (() => { try { return JSON.parse(localStorage.getItem('delf-statq') || '[]'); } catch (e) { return []; } })(), statBusy = false;
+  const saveQ = () => { try { localStorage.setItem('delf-statq', JSON.stringify(statQ.slice(-300))); } catch (e) { /* egal */ } };
+  function logEv(e, extra) {   // e: start, neu, tod, trawl, anl, push
+    if (!STATS_ON) return;
+    statQ.push(Object.assign({ v: FW_NAME, e, sp: S.species, id: DEVID, dev: DEV, at: Date.now() }, extra || {}));
+    saveQ(); flushStats();
+  }
+  async function flushStats() {
+    if (statBusy || !statQ.length || !STATS_ON) return;
+    statBusy = true;
+    try {
+      while (statQ.length) {
+        const id = 'delfis' + monthKey(statQ[0].at), batch = statQ.filter((q) => 'delfis' + monthKey(q.at) === id);
+        const ok = await appendParts(id, 'r', batch);
+        if (!ok) break;
+        statQ = statQ.filter((q) => !batch.includes(q)); saveQ();
+      }
+    } catch (e) { /* offline – spaeter nochmal */ }
+    statBusy = false;
+  }
+  function watchStats() {   // Zustandswechsel als Ereignisse zaehlen
+    const p = stPrev, n = snap();
+    if (n.age < p.age || n.sp !== p.sp) logEv('neu', { x: S.species === 3 ? 1 : 0 });
+    if (!p.dead && n.dead) logEv('tod', { a: Math.round(S.age / 60) });
+    if (p.trawl === 1 && n.trawl >= 2) logEv('trawl', { x: n.trawl === 2 ? 1 : 0 });
+    if (p.ui !== 7 && n.ui === 7 && S.man !== 2) logEv('anl');
+    stPrev = n;
+  }
+  let lastStart = 0;
+  const logStart = () => { if (Date.now() - lastStart > 30 * 60000) { lastStart = Date.now(); logEv('start', { a: Math.round(S.age / 60) }); } };   // App geoeffnet (hoechstens alle 30 min)
+  logStart(); flushStats();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { logStart(); flushStats(); } });
+
+  let last = performance.now(), acc = 0, lastSave = 0, lastTrawl = 0, lastNote = 0, lastStat = 0;
   function frame(t) {
     const dt = Math.min(0.25, (t - last) / 1000); last = t;
     acc += dt * SPEEDF[S.speed]; let n = 0; while (acc >= 1 && n < 5000) { step(S); S.now += 1; acc -= 1; n++; }
     trawlTick(S, t);
     if (S.ui === 0 && t - lastAct < 20000 && t - lastTrawl >= 1000) { lastTrawl = t; if (rnd(S) % 240 === 0) { trawlStart(S, t); if (S.trawl) lastAct = t; } }   // Trawling nur, wenn man gerade spielt
     if (t - lastNote >= 5000) { lastNote = t; checkNotify(); }
+    if (t - lastStat >= 1000) { lastStat = t; watchStats(); }
     if (motionOn && t - shWin >= 1000) {
       if (shN && S.ui === 5 && shSum / shN > SOFT[S.sens || 2]) gBall(S, t);
       else if (shN && S.ui === 0 && S.sens > 0) { const avg = shSum / shN; if (avg > WILD[S.sens]) gShake(S, t, 2); else if (avg > SOFT[S.sens]) gShake(S, t, 1); }

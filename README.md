@@ -33,3 +33,9 @@ Sie laeuft ueber GitHub Pages: https://elitepole92.github.io/delfino/
 Schuetteln geht ueber den Bewegungssensor des iPhones (einmal "Schuetteln einschalten"
 antippen und erlauben). In Safari ueber Teilen -> "Zum Home-Bildschirm" wird sie zur App.
 Der Spielstand liegt nur im Browser des jeweiligen Handys.
+
+## Statistik
+
+Die Handy-App zaehlt anonym mit (wie Backstage Brawl): App-Starts, neue Tiere, Tode mit Lebensdauer, Trawling, Anleitung, Mitteilungen.
+Ablage: Firestore-Projekt `posmaster-1fb94`, Dokumente `sync/delfisJJMMnn` (pro Monat, Teile nn = 00, 01, …).
+Gesendet wird nur von github.io aus (`?nostats` schaltet es ab). Auswertung: https://elitepole92.github.io/delfino/statistik.html (nicht verlinkt, nicht passwortgeschuetzt).

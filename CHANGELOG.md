@@ -10,6 +10,7 @@ Build-Nummer hoch; nur die vergleicht der Stick beim Update. „Build“ unten =
 alten Releases (v1 … v20).
 
 ## 3 – Spiel neu abgestimmt
+- **3.4.0** Anonyme Nutzungsstatistik der Handy-App (wie Backstage Brawl, Firestore), Auswertung unter docs/statistik.html
 - **3.3.0** Medien Hamster versteckt (Tierwahl: mit B hinter "Zurueck" weiter, dann A), Orakel abgeschaltet (Code bleibt), Handy-App fragt beim ersten Oeffnen nach Mitteilungen
 - **3.2.0** Beduerfnisse kommen spaeter (Hunger nach ca. 3,5 h), krank erst bei Unordnung oder Vernachlaessigung; Gesundheit sinkt dann umso schneller, je schlechter es dem Tier geht (alles leer: ca. 2 h)
 - **3.1.2** Versionsnummer im Menue unter dem Copyright und im Update-Hinweis der Handy-App
