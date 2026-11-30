@@ -99,10 +99,17 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
     <div class="row"><button class="pill" id="inst-ok">Verstanden</button><button class="pill" id="inst-never">Nicht mehr zeigen</button></div>
   </div>
 </div>
+<div class="overlay" id="askn" hidden>
+  <div class="card" role="dialog" aria-labelledby="askn-t">
+    <h2 id="askn-t">Mitteilungen erlauben?</h2>
+    <p>Dann sagt dir Delfino Bescheid, wenn er Hunger hat oder sich langweilt.</p>
+    <div class="row"><button class="pill" id="askn-yes">Ja, gerne</button><button class="pill" id="askn-no">Später</button></div>
+  </div>
+</div>
 <p class="hint" id="hint">Tipp: In Safari über Teilen → „Zum Home-Bildschirm“ wird Delfino zur App.</p>
 <script>
 const FW_VERSION = 0;
-const FW_NAME = '3.2.0';
+const FW_NAME = '3.3.0';
 // ===== TAMA CORE (Logik + Zeichnen, 135x240 hochkant) – identisch mit dem Sketch =====
 const rgb = (r, g, b) => ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3);
 const C = {
@@ -321,7 +328,8 @@ function newGame(S, t, sp) {
   say(S, t, I.HEART); anim(S, t, A.NEW);
 }
 let SET_ROWS = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-let MANUAL_PHONE = false;   // Handy-App: Anleitung ohne Stick-Tasten und ohne Display aus   // Eintraege im Einstellungsmenue (die Handy-Version laesst Akku, WLAN, Update weg)
+let MANUAL_PHONE = false;
+const ORAKEL = 0;   // 1 = verstecktes Orakel wieder freischalten   // Handy-App: Anleitung ohne Stick-Tasten und ohne Display aus   // Eintraege im Einstellungsmenue (die Handy-Version laesst Akku, WLAN, Update weg)
 const ANSWERS = [
   "Mach erst|mal Line|Check.",
   "Das regelt|der|Kompressor.",
@@ -359,7 +367,7 @@ function closeManual(S) { if (S.man === 2) { S.ui = 0; S.man = 0; } else { S.ui 
 function pressLong(S) { if (S.ui === 0 && S.trawl) return; if (S.ui === 0) { S.ui = 1; S.uiSel = 0; } else if (S.ui <= 2 || S.ui === 5) S.ui = 0; else if (S.ui === 7) closeManual(S); else S.ui = 1; }
 function pressNext(S) {
   if (S.ui === 0 && S.trawl) return;
-  if (S.ui === 1) S.uiSel = (S.uiSel + 1) % (SET_ROWS.length + 1);
+  if (S.ui === 1) S.uiSel = (S.uiSel + 1) % (SET_ROWS.length + ORAKEL);
   else if (S.ui === 5) { S.ui = 1; S.uiSel = SET_ROWS.length; }
   else if (S.ui === 2) S.uiSel = (S.uiSel + 1) % (S.first ? 4 : 5);
   else if (S.ui === 6) S.uiSel = (S.uiSel + 1) % 2;
@@ -370,7 +378,7 @@ function pressOk(S, t) {
   if (S.ui === 0 && S.trawl) { if (S.trawl === 1 && S.trawlTaps < 40) S.trawlTaps++; return; }
   if (S.ui === 1) {
     const it = SET_ROWS[S.uiSel];
-    if (it === 0) { S.ui = 2; S.uiSel = S.species; }
+    if (it === 0) { S.ui = 2; S.uiSel = S.species < 3 ? S.species : 0; }
     else if (it === 1) S.speed = (S.speed + 1) % 3;
     else if (it === 2) S.vol = (S.vol + 1) % 4;
     else if (it === 3) S.sens = (S.sens + 1) % 4;
@@ -382,12 +390,17 @@ function pressOk(S, t) {
     else if (S.uiSel === SET_ROWS.length) { S.ui = 5; S.ballAns = -1; }
     return;
   }
-  if (S.ui === 2) { if (S.uiSel === 4) { S.ui = 1; S.uiSel = 0; } else { const man = S.man; newGame(S, t, S.uiSel); if (man) { S.ui = 7; S.uiSel = 0; S.man = 2; } else S.ui = 0; } return; }
+  if (S.ui === 2) {
+    const hid = S.first ? 3 : 4;
+    if (!S.first && S.uiSel === 3) { S.ui = 1; S.uiSel = 0; }
+    else { const man = S.man; newGame(S, t, S.uiSel === hid ? 3 : S.uiSel); if (man) { S.ui = 7; S.uiSel = 0; S.man = 2; } else S.ui = 0; }
+    return;
+  }
   if (S.ui === 5) { gBall(S, t); return; }
   if (S.ui === 7) { if (S.uiSel < 2) S.uiSel++; else closeManual(S); return; }
   if (S.ui === 6) { if (S.uiSel === 0) S.req = 3; else { S.ui = 1; S.uiSel = 4; } return; }
   if (S.ui >= 3) { S.ui = 1; return; }
-  if (S.dead) { S.ui = 2; S.uiSel = S.species; S.first = 1; return; }
+  if (S.dead) { S.ui = 2; S.uiSel = S.species < 3 ? S.species : 0; S.first = 1; return; }
   if (S.menu === 0) actFeed(S, t); else if (S.menu === 1) actPlay(S, t); else if (S.menu === 2) actSleep(S, t);
   else if (S.menu === 3) actFish(S, t); else actMedic(S, t);
 }
@@ -999,15 +1012,15 @@ function makeDraw(g) {   // Zeichenfunktionen fuer eine Zeichenflaeche g (rect/t
   }
   function drawPicker(S, t) {
     R(0, 0, W, H, C.BGS);
-    for (let r = 0; r < 4; r++) {
-      const y = 4 + r * 48, sel = S.uiSel === r;
-      R(3, y, 129, 46, sel ? C.SEL : C.PANEL);
-      if (r === 3) { gkn = 1; gkd = 4; drawPet(S, r, INFX, y + 26, M.HAPPY, false, false, t, A.NONE, 0, false); }
-      else { gkn = 1; gkd = 2; drawPet(S, r, INFX, y + 18, M.HAPPY, false, false, t, A.NONE, 0, false); }
-      T(NAMES[r], INFX - dv(tw(NAMES[r], 1), 2), y + 37, 1, sel ? C.BG : C.TXT);
+    for (let r = 0; r < 3; r++) {
+      const y = 4 + r * 62, sel = S.uiSel === r;
+      R(3, y, 129, 60, sel ? C.SEL : C.PANEL);
+      gkn = 1; gkd = 2; drawPet(S, r, INFX, y + 24, M.HAPPY, false, false, t, A.NONE, 0, false);
+      T(NAMES[r], INFX - dv(tw(NAMES[r], 1), 2), y + 47, 1, sel ? C.BG : C.TXT);
     }
     if (S.first) T('Waehle dein Tier', dv(W - tw('Waehle dein Tier', 1), 2), 210, 1, C.TXT);
-    else backRow(4 + 4 * 48, S.uiSel === 4);
+    else backRow(4 + 3 * 62, S.uiSel === 3);
+    if (S.uiSel === (S.first ? 3 : 4)) R(W - 4, H - 4, 2, 2, C.SEL);
   }
   function drawWifi(S, t) {
     R(0, 0, W, H, C.BGS);
@@ -1200,18 +1213,27 @@ SET_ROWS = [0, 1, 2, 3, 7, 8]; MANUAL_PHONE = true;   // Handy: neues Spiel, Zei
   // Mitteilungen: "Hamsti hat Hunger", "Da riecht was komisch" (Tier gestorben).
   // Ohne eigenen Server kann das Handy nur melden, solange die App noch laeuft oder das Geraet Zeitplan-Mitteilungen kann.
   const SHORT = ['Delfino', 'Orki', 'Schildi', 'Hamsti'];
-  let notifOn = false; try { notifOn = 'Notification' in window && Notification.permission === 'granted' && localStorage.getItem('delfino-notif') === '1'; } catch (e) {}
+  let notifOn = false; try { notifOn = 'Notification' in window && Notification.permission === 'granted' && localStorage.getItem('delfino-notif') !== '0'; } catch (e) {}   // erlaubt = an
   const canNotify = 'Notification' in window && 'serviceWorker' in navigator;
   if (canNotify) { $('notif').hidden = false; if (notifOn) { $('notif').textContent = 'Mitteilungen an'; $('notif').classList.add('on'); } }
-  $('notif').addEventListener('click', async () => {
-    if (!canNotify) return;
-    if (!standalone && isIos) { $('install').hidden = false; return; }   // iPhone: erst zum Home-Bildschirm hinzufuegen
+  const askNotif = async () => {
+    try { localStorage.setItem('delfino-notif-asked', '1'); } catch (e) {}
     try {
       const r = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
       notifOn = r === 'granted'; try { localStorage.setItem('delfino-notif', notifOn ? '1' : '0'); } catch (e) {}
       $('notif').textContent = notifOn ? 'Mitteilungen an' : 'Mitteilungen nicht erlaubt'; $('notif').classList.toggle('on', notifOn);
     } catch (e) { $('notif').textContent = 'Mitteilungen gehen hier nicht'; }
+  };
+  $('notif').addEventListener('click', () => {
+    if (!canNotify) return;
+    if (!standalone && isIos) { $('install').hidden = false; return; }   // iPhone: erst zum Home-Bildschirm hinzufuegen
+    askNotif();
   });
+  // Erstes Oeffnen (als App bzw. in einem Browser, der es kann): gleich fragen. Das Erlauben braucht einen Fingertipp.
+  let asked = false; try { asked = localStorage.getItem('delfino-notif-asked') === '1'; } catch (e) {}
+  if (canNotify && !asked && Notification.permission === 'default' && (standalone || !isIos)) $('askn').hidden = false;
+  $('askn-yes').addEventListener('click', () => { $('askn').hidden = true; askNotif(); });
+  $('askn-no').addEventListener('click', () => { $('askn').hidden = true; try { localStorage.setItem('delfino-notif-asked', '1'); } catch (e) {} });
   const showNote = (title, body, tag, delayMs) => navigator.serviceWorker.ready.then((reg) => {
     const o = { body, tag, icon: 'icon.png' };
     if (delayMs && 'showTrigger' in Notification.prototype && typeof TimestampTrigger !== 'undefined') o.showTrigger = new TimestampTrigger(Date.now() + delayMs);

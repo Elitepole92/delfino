@@ -314,7 +314,8 @@ static void gBall(int32_t t) {   // schuetteln oder A: neue Antwort
   S.ballAns = a; S.ballAt = t; sfx(t, A_DIZZY);
 }
 // ---- Tasten ----
-static const int SET_N = 9;   // Einstellungen: Neues Spiel, Tempo, Lautstaerke, Sensoren, Akku, WLAN, Update, Zurueck (+ versteckt: Orakel)
+static const int SET_N = 9;
+static const int ORAKEL = 0;   // 1 = verstecktes Orakel hinter "Zurueck" wieder freischalten (Code ist noch da)   // Einstellungen: Neues Spiel, Tempo, Lautstaerke, Sensoren, Akku, WLAN, Update, Zurueck (+ versteckt: Orakel)
 static void closeManual() { if (S.man == 2) { S.ui = 0; S.man = 0; } else { S.ui = 1; S.uiSel = 7; } }   // nach der ersten Tierwahl ins Spiel, sonst zurueck ins Menue
 static void pressLong() {     // Taste B lang: Einstellungen auf/zu
   if (S.ui == 0 && S.trawl) return;
@@ -322,7 +323,7 @@ static void pressLong() {     // Taste B lang: Einstellungen auf/zu
 }
 static void pressNext() {
   if (S.ui == 0 && S.trawl) return;
-  if (S.ui == 1) S.uiSel = (S.uiSel + 1) % (SET_N + 1);   // nach "Zurueck" kommt der versteckte Platz
+  if (S.ui == 1) S.uiSel = (S.uiSel + 1) % (SET_N + ORAKEL);   // mit Orakel: nach "Zurueck" kommt der versteckte Platz
   else if (S.ui == 5) { S.ui = 1; S.uiSel = SET_N; }
   else if (S.ui == 2) S.uiSel = (S.uiSel + 1) % (S.first ? 4 : 5);
   else if (S.ui == 6) S.uiSel = (S.uiSel + 1) % 2;
@@ -332,7 +333,7 @@ static void pressNext() {
 static void pressOk(int32_t t) {
   if (S.ui == 0 && S.trawl) { if (S.trawl == 1 && S.trawlTaps < 40) S.trawlTaps++; return; }   // Trawling: schnell tippen
   if (S.ui == 1) {
-    if (S.uiSel == 0) { S.ui = 2; S.uiSel = S.species; }
+    if (S.uiSel == 0) { S.ui = 2; S.uiSel = S.species < 3 ? S.species : 0; }
     else if (S.uiSel == 1) S.speed = (S.speed + 1) % 3;
     else if (S.uiSel == 2) S.vol = (S.vol + 1) % 4;
     else if (S.uiSel == 3) S.sens = (S.sens + 1) % 4;
@@ -344,12 +345,17 @@ static void pressOk(int32_t t) {
     else if (S.uiSel == SET_N) { S.ui = 5; S.ballAns = -1; }
     return;
   }
-  if (S.ui == 2) { if (S.uiSel == 4) { S.ui = 1; S.uiSel = 0; } else { int man = S.man; newGame(t, S.uiSel); if (man) { S.ui = 7; S.uiSel = 0; S.man = 2; } else S.ui = 0; } return; }
+  if (S.ui == 2) {   // Tierwahl: 0-2 Wassertiere, dann Zurueck (nicht beim ersten Start), dann der versteckte Platz = Medien Hamster
+    int hid = S.first ? 3 : 4;
+    if (!S.first && S.uiSel == 3) { S.ui = 1; S.uiSel = 0; }
+    else { int man = S.man; newGame(t, S.uiSel == hid ? 3 : S.uiSel); if (man) { S.ui = 7; S.uiSel = 0; S.man = 2; } else S.ui = 0; }
+    return;
+  }
   if (S.ui == 5) { gBall(t); return; }
   if (S.ui == 7) { if (S.uiSel < 2) S.uiSel++; else closeManual(); return; }
   if (S.ui == 6) { if (S.uiSel == 0) S.req = 3; else { S.ui = 1; S.uiSel = 4; } return; }   // Aus / Zurueck
   if (S.ui >= 3) { S.ui = 1; return; }
-  if (S.dead) { S.ui = 2; S.uiSel = S.species; S.first = 1; return; }   // Neues Spiel: zur Tierauswahl
+  if (S.dead) { S.ui = 2; S.uiSel = S.species < 3 ? S.species : 0; S.first = 1; return; }   // Neues Spiel: zur Tierauswahl
   if (S.menu == 0) gFeed(t); else if (S.menu == 1) gPlay(t); else if (S.menu == 2) gSleep(t);
   else if (S.menu == 3) gFish(t); else gMedic(t);
 }
@@ -1006,15 +1012,15 @@ static void drawManual(int32_t t) {   // Kurzanleitung, drei Seiten (der Hamster
 }
 static void drawPicker(int32_t t) {   // Tier fuer das neue Spiel waehlen
   R(0, 0, W, H, C_BGS);
-  for (int r = 0; r < 4; r++) {
-    int y = 4 + r * 48; bool sel = S.uiSel == r;
-    R(3, y, 129, 46, sel ? C_SEL : C_PANEL);
-    if (r == 3) { gkn = 1; gkd = 4; drawPet(r, INFX, y + 26, M_HAPPY, false, false, t, A_NONE, 0, false); }
-    else { gkn = 1; gkd = 2; drawPet(r, INFX, y + 18, M_HAPPY, false, false, t, A_NONE, 0, false); }
-    T(NAMES[r], INFX - tw(NAMES[r], 1) / 2, y + 37, 1, sel ? C_BG : C_TXT);
+  for (int r = 0; r < 3; r++) {   // der Medien Hamster ist versteckt
+    int y = 4 + r * 62; bool sel = S.uiSel == r;
+    R(3, y, 129, 60, sel ? C_SEL : C_PANEL);
+    gkn = 1; gkd = 2; drawPet(r, INFX, y + 24, M_HAPPY, false, false, t, A_NONE, 0, false);
+    T(NAMES[r], INFX - tw(NAMES[r], 1) / 2, y + 47, 1, sel ? C_BG : C_TXT);
   }
   if (S.first) T("Waehle dein Tier", (W - tw("Waehle dein Tier", 1)) / 2, 210, 1, C_TXT);   // erster Start / Neustart: kein Zurueck
-  else backRow(4 + 4 * 48, S.uiSel == 4);
+  else backRow(4 + 3 * 62, S.uiSel == 3);
+  if (S.uiSel == (S.first ? 3 : 4)) R(W - 4, H - 4, 2, 2, C_SEL);   // versteckter Platz: nur ein Leuchtpunkt
 }
 static void drawWifi(int32_t t) {     // Anleitung: WLAN vom iPhone aus eintragen
   R(0, 0, W, H, C_BGS);
