@@ -51,7 +51,10 @@ jobs:
         run: |
           V=$(tr -d ' \r\n' < delfino/VERSION)
           echo "FWNAME=$V" >> "$GITHUB_ENV"
-          printf '#define FW_VERSION %s\n#define FW_NAME "%s"\n' "${{ github.run_number }}" "$V" > delfino/version.h
+          IFS=. read -r MA MI PA <<< "$V"
+          BUILD=$((MA * 10000 + MI * 100 + PA))   # gleiche Rechnung wie im Repo Games
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          printf '#define FW_VERSION %s\n#define FW_NAME "%s"\n' "$BUILD" "$V" > delfino/version.h
           cat delfino/version.h
           arduino-cli compile --fqbn "$FQBN" --output-dir build delfino
           ls -la build
@@ -62,9 +65,9 @@ jobs:
         run: |
           cp build/delfino.ino.bin firmware.bin
           # Zeile 1: Build-Nummer (vergleicht der Stick), Zeile 2: sichtbare Version
-          printf '%s\n%s\n' "${{ github.run_number }}" "$FWNAME" > version.txt
+          printf '%s\n%s\n' "$BUILD" "$FWNAME" > version.txt
           # gleiche Version nochmal gebaut: altes Release ersetzen
           if gh release view "v$FWNAME" >/dev/null 2>&1; then gh release delete "v$FWNAME" --cleanup-tag -y; fi
           gh release create "v$FWNAME" firmware.bin version.txt \
             --title "Delfino $FWNAME" \
-            --notes "Build ${{ github.run_number }} aus ${{ github.sha }}. Aenderungen: siehe CHANGELOG.md" --latest
+            --notes "Letztes Release hier: diese Firmware holt sich kuenftige Updates aus dem Repo Elitepole92/Games (Release delfino-firmware). Build $BUILD." --latest

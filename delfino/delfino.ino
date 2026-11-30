@@ -16,7 +16,7 @@
 #define FW_NAME "dev"            // sichtbare Version, kommt aus delfino/VERSION
 #endif
 #define DREHUNG 0               // steht das Bild auf dem Kopf: 2 eintragen
-static const char* UPDATE_URL = "https://github.com/Elitepole92/delfino/releases/latest/download/";
+static const char* UPDATE_URL = "https://github.com/Elitepole92/Games/releases/download/delfino-firmware/";   // festes Release, wird bei jeder Version erneuert
 
 static inline uint16_t rgb(uint8_t r, uint8_t g, uint8_t b) { return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3); }
 static const uint16_t C_BG = rgb(0x0b, 0x3a, 0x5c), C_BGS = rgb(0x05, 0x1c, 0x2e), C_BGN = rgb(0x08, 0x2b, 0x47), C_PANEL = rgb(0x06, 0x22, 0x38),

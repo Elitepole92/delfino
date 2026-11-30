@@ -5,11 +5,12 @@ Schema **Haupt.Neben.Fix**:
 - **Nebenversion** (x.1, x.2 …): neue Funktion.
 - **Fix** (x.x.1, x.x.2 …): Korrektur oder kleine Optik-Aenderung.
 
-Die sichtbare Version steht in `delfino/VERSION`. Intern zaehlt GitHub zusaetzlich eine
-Build-Nummer hoch; nur die vergleicht der Stick beim Update. „Build“ unten = Nummer der
-alten Releases (v1 … v20).
+Die sichtbare Version steht in `firmware/delfino/VERSION`. Der Stick vergleicht beim Update eine Build-Nummer,
+die aus der Version berechnet wird (3.4.2 = 30402) – also fuer jedes Update die Version erhoehen.
+„Build“ unten = Nummer der alten Releases im Repo Elitepole92/delfino (v1 … v20).
 
 ## 3 – Spiel neu abgestimmt
+- **3.4.2** Stick-Firmware umgezogen ins Repo Games (delfino/firmware); Updates kommen ab jetzt von dort
 - **3.4.1** Handy-App umgezogen nach https://elitepole92.github.io/Games/delfino/ (alte Adresse leitet weiter)
 - **3.4.0** Anonyme Nutzungsstatistik der Handy-App (wie Backstage Brawl, Firestore), Auswertung unter docs/statistik.html
 - **3.3.0** Medien Hamster versteckt (Tierwahl: mit B hinter "Zurueck" weiter, dann A), Orakel abgeschaltet (Code bleibt), Handy-App fragt beim ersten Oeffnen nach Mitteilungen
